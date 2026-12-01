@@ -3,6 +3,7 @@
   "envMode": "strict",
   "globalPassThroughEnv": [
     "API_PORT",
+    "API_PROXY_TARGET",
     "DATABASE_URL",
     "GOOGLE_BOOKS_API_KEY",
     "NEXT_PUBLIC_API_URL",

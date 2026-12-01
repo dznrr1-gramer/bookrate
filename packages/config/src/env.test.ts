@@ -30,6 +30,22 @@ describe("parseServerEnv", () => {
     });
   });
 
+  test("uses the hosting platform PORT when API_PORT is not set", () => {
+    expect(
+      parseServerEnv({
+        DATABASE_URL: "postgresql://user:password@localhost:5432/bookrate",
+        PORT: "8080",
+      }).API_PORT,
+    ).toBe(8080);
+    expect(
+      parseServerEnv({
+        DATABASE_URL: "postgresql://user:password@localhost:5432/bookrate",
+        API_PORT: "4300",
+        PORT: "8080",
+      }).API_PORT,
+    ).toBe(4300);
+  });
+
   test("requires a strong JWT secret in production", () => {
     expect(() =>
       parseServerEnv({

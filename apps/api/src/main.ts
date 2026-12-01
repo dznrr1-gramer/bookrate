@@ -1,10 +1,13 @@
 import "reflect-metadata";
 import { config as loadEnv } from "dotenv";
 import { Logger } from "@nestjs/common";
-import { resolve } from "node:path";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { parseServerEnv } from "@bookrate/config/env";
 
-loadEnv({ path: resolve(import.meta.dir, "../../../.env") });
+loadEnv({
+  path: resolve(dirname(fileURLToPath(import.meta.url)), "../../../.env"),
+});
 
 async function bootstrap() {
   const config = parseServerEnv(process.env);

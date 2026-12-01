@@ -41,7 +41,10 @@ export type ServerEnv = z.infer<typeof serverEnvSchema>;
 export function parseServerEnv(
   input: Record<string, string | undefined>,
 ): ServerEnv {
-  const result = serverEnvSchema.safeParse(input);
+  const result = serverEnvSchema.safeParse({
+    ...input,
+    API_PORT: input.API_PORT ?? input.PORT,
+  });
 
   if (!result.success) {
     const details = result.error.issues

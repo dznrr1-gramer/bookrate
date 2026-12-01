@@ -44,13 +44,23 @@ import type {
   ReviewUpdateInput,
 } from "@bookrate/validators";
 
-const defaultApiBaseUrl = "http://localhost:4000/api/v1";
+const defaultApiBaseUrl =
+  process.env.NODE_ENV === "production"
+    ? "/api/v1"
+    : "http://localhost:4000/api/v1";
 
 function getApiBaseUrl() {
   const value = process.env.NEXT_PUBLIC_API_URL ?? defaultApiBaseUrl;
-  const url = new URL(value);
+  const isRelative = value.startsWith("/") && !value.startsWith("//");
+  if (value.startsWith("//")) {
+    throw new Error("NEXT_PUBLIC_API_URL must not be a protocol-relative URL.");
+  }
+  const url = new URL(
+    value,
+    isRelative ? "https://bookrate.invalid" : undefined,
+  );
 
-  if (!["http:", "https:"].includes(url.protocol)) {
+  if (!isRelative && !["http:", "https:"].includes(url.protocol)) {
     throw new Error("NEXT_PUBLIC_API_URL must use HTTP or HTTPS.");
   }
   if (url.username || url.password) {
@@ -62,7 +72,9 @@ function getApiBaseUrl() {
     );
   }
 
-  return url.toString().replace(/\/+$/, "");
+  return isRelative
+    ? url.pathname.replace(/\/+$/, "")
+    : url.toString().replace(/\/+$/, "");
 }
 
 export class ApiClientError extends Error {
@@ -83,13 +95,16 @@ export async function apiRequest<T>(
 ): Promise<T> {
   const normalizedPath = path.replace(/^\/+/, "");
   const baseUrl = getApiBaseUrl();
-  const base = new URL(baseUrl);
-  const url = new URL(normalizedPath, `${baseUrl}/`);
+  const isRelative = baseUrl.startsWith("/");
+  const base = new URL(baseUrl, "https://bookrate.invalid");
+  const basePath = base.pathname.replace(/\/+$/, "");
+  const url = new URL(normalizedPath, `${base.origin}${basePath}/`);
 
   if (
     url.origin !== base.origin ||
-    (url.pathname !== base.pathname &&
-      !url.pathname.startsWith(`${base.pathname}/`))
+    (basePath &&
+      url.pathname !== basePath &&
+      !url.pathname.startsWith(`${basePath}/`))
   ) {
     throw new Error(
       "API request path must remain under the configured API base URL.",
@@ -101,11 +116,14 @@ export async function apiRequest<T>(
     headers.set("content-type", "application/json");
   }
 
-  const response = await fetch(url, {
-    ...init,
-    headers,
-    credentials: options.credentials ?? "omit",
-  });
+  const response = await fetch(
+    isRelative ? `${url.pathname}${url.search}` : url,
+    {
+      ...init,
+      headers,
+      credentials: options.credentials ?? "omit",
+    },
+  );
 
   if (!response.ok) {
     let payload: { error?: { code?: string; message?: string } } | null = null;
@@ -152,11 +170,7 @@ export const apiClient = {
       { signal },
     ),
   currentUserProfile: (signal?: AbortSignal) =>
-    apiRequest<UserProfileData>(
-      "me",
-      { signal },
-      { credentials: "include" },
-    ),
+    apiRequest<UserProfileData>("me", { signal }, { credentials: "include" }),
   updateCurrentUserProfile: (input: ProfileUpdateInput, signal?: AbortSignal) =>
     apiRequest<UserProfileData>(
       "me",

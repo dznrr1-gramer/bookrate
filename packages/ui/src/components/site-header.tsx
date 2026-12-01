@@ -28,7 +28,11 @@ type SessionUser = {
   role: "USER" | "ADMIN";
 };
 
-const apiBaseUrl = "http://localhost:4000/api/v1";
+const apiBaseUrl =
+  process.env.NEXT_PUBLIC_API_URL ??
+  (process.env.NODE_ENV === "production"
+    ? "/api/v1"
+    : "http://localhost:4000/api/v1");
 
 export function SiteHeader() {
   const [authUser, setAuthUser] = useState<SessionUser | null>(null);

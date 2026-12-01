@@ -811,6 +811,36 @@ tetap opsional. Hasil dari kedua sumber hanya menjadi bagian katalog lokal
 setelah diimpor. Impor memeriksa ID eksternal dan ISBN agar buku yang sudah ada
 dibuka tanpa menimpa metadata editorial maupun relasi komunitasnya.
 
+#### Deployment production di Vercel
+
+Vercel menjalankan web dan NestJS API sebagai dua project dari monorepo ini.
+Project web memakai root directory `apps/web`; buat project API kedua dari
+repository yang sama dengan root directory `apps/api` dan framework preset
+NestJS. Aktifkan **Include files outside the root directory** untuk project API
+agar workspace packages di root repository dapat diakses.
+
+Untuk PostgreSQL, tambahkan Neon Postgres melalui Vercel Marketplace ke project
+API. Integrasi mengelola koneksi dan environment variables melalui Vercel.
+Atur juga environment variables API:
+
+- `AUTH_JWT_SECRET`: secret acak minimal 32 karakter.
+- `WEB_ORIGIN`: origin production web, misalnya `https://bookrate-nu.vercel.app`.
+- `OPEN_LIBRARY_CONTACT` dan `GOOGLE_BOOKS_API_KEY` bersifat opsional.
+
+Prisma Client dibuat saat install dari package `@bookrate/database`. Terapkan
+migrasi yang ada ke database production dengan
+`bun run --filter @bookrate/database db:deploy` setelah environment database
+tersedia. Jangan menaruh connection string atau secret di repository.
+
+Setelah project API ter-deploy, salin origin deployment API (tanpa path) ke
+environment variable `API_PROXY_TARGET` pada project web. Atur
+`NEXT_PUBLIC_API_URL` menjadi `/api/v1`, lalu redeploy web. Rewrite Next.js
+meneruskan request `/api/v1/*` ke project API melalui origin web yang sama,
+termasuk cookie autentikasi. API menggunakan `PORT` yang disediakan Vercel jika
+`API_PORT` tidak ditentukan. Verifikasi
+`https://bookrate-nu.vercel.app/api/v1/health`, lalu uji homepage dan pencarian
+Open Library.
+
 #### Kontrak autentikasi web/API
 
 Autentikasi dimiliki NestJS API melalui Passport; web tidak menyimpan access atau

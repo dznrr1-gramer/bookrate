@@ -25,6 +25,17 @@ describe("web API client", () => {
     expect(await apiClient.health()).toEqual({ status: "ok" });
   });
 
+  test("supports same-origin API proxy paths", async () => {
+    process.env.NEXT_PUBLIC_API_URL = "/api/v1";
+    globalThis.fetch = async (input, init) => {
+      expect(String(input)).toBe("/api/v1/health");
+      expect(init.credentials).toBe("omit");
+      return Response.json({ status: "ok" });
+    };
+
+    expect(await apiClient.health()).toEqual({ status: "ok" });
+  });
+
   test("loads public homepage data without ambient credentials", async () => {
     process.env.NEXT_PUBLIC_API_URL = "http://localhost:4000/api/v1";
     globalThis.fetch = async (input, init) => {
