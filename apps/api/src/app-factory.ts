@@ -1,34 +1,42 @@
 import { NestFactory } from "@nestjs/core";
+import type { INestApplication } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { randomBytes } from "node:crypto";
 import type { ServerEnv } from "@bookrate/config/env";
 import { ApiModule } from "./api.module";
 import { ApiExceptionFilter } from "./common/filters/api-exception.filter";
 
-export async function createApiApplication(
+type ApiApplicationOptions = { logger?: boolean; isProduction?: boolean };
+
+function isProduction(options: ApiApplicationOptions) {
+  return options.isProduction ?? process.env.NODE_ENV === "production";
+}
+
+export function createApiModule(
   config: ServerEnv,
-  options: { logger?: boolean; isProduction?: boolean } = {},
+  options: ApiApplicationOptions = {},
 ) {
-  const isProduction =
-    options.isProduction ?? process.env.NODE_ENV === "production";
-  if (isProduction && !config.AUTH_JWT_SECRET) {
+  const production = isProduction(options);
+  if (production && !config.AUTH_JWT_SECRET) {
     throw new Error("AUTH_JWT_SECRET is required in production.");
   }
   const jwtSecret =
     config.AUTH_JWT_SECRET ?? randomBytes(32).toString("base64url");
-  const app = await NestFactory.create(
-    ApiModule.register({
-      isProduction,
-      jwtSecret,
-      webOrigin: config.WEB_ORIGIN,
-      googleBooksApiKey: config.GOOGLE_BOOKS_API_KEY,
-      openLibraryContact: config.OPEN_LIBRARY_CONTACT,
-    }),
-    {
-      logger: options.logger === false ? false : undefined,
-    },
-  );
+  return ApiModule.register({
+    isProduction: production,
+    jwtSecret,
+    webOrigin: config.WEB_ORIGIN,
+    googleBooksApiKey: config.GOOGLE_BOOKS_API_KEY,
+    openLibraryContact: config.OPEN_LIBRARY_CONTACT,
+  });
+}
 
+export function configureApiApplication<T extends INestApplication>(
+  app: T,
+  config: ServerEnv,
+  options: ApiApplicationOptions = {},
+): T {
+  const production = isProduction(options);
   app.setGlobalPrefix("api/v1");
   const allowedOrigins = new Set([
     config.WEB_ORIGIN,
@@ -49,7 +57,7 @@ export async function createApiApplication(
   });
   app.useGlobalFilters(new ApiExceptionFilter());
 
-  if (!isProduction) {
+  if (!production) {
     const document = SwaggerModule.createDocument(
       app,
       new DocumentBuilder()
@@ -64,4 +72,14 @@ export async function createApiApplication(
   }
 
   return app;
+}
+
+export async function createApiApplication(
+  config: ServerEnv,
+  options: ApiApplicationOptions = {},
+) {
+  const app = await NestFactory.create(createApiModule(config, options), {
+    logger: options.logger === false ? false : undefined,
+  });
+  return configureApiApplication(app, config, options);
 }
