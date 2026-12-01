@@ -72,7 +72,7 @@ function toReview(review: {
   rating: number;
   content: string;
   createdAt: Date;
-  user: { name: string | null };
+  user: { id: string; name: string | null };
   book: { title: string; slug: string };
 }): HomepageReview {
   const content = review.content.trim().replace(/\s+/g, " ");
@@ -81,6 +81,7 @@ function toReview(review: {
 
   return {
     id: review.id,
+    userId: review.user.id,
     rating: review.rating,
     excerpt,
     createdAt: review.createdAt.toISOString(),
@@ -95,6 +96,7 @@ export class PrismaHomepageRepository implements HomepageRepository {
 
   async getHomepageData(): Promise<HomepageData> {
     const [
+      featuredRow,
       popularRows,
       ratingGroups,
       recentlyAddedRows,
@@ -105,6 +107,10 @@ export class PrismaHomepageRepository implements HomepageRepository {
       readerCount,
       reviewCount,
     ] = await Promise.all([
+      this.database.book.findFirst({
+        where: { isFeatured: true },
+        select: bookSummarySelect,
+      }),
       this.database.book.findMany({
         where: { reviews: { some: {} } },
         orderBy: [{ reviews: { _count: "desc" } }, { title: "asc" }],
@@ -149,7 +155,7 @@ export class PrismaHomepageRepository implements HomepageRepository {
           rating: true,
           content: true,
           createdAt: true,
-          user: { select: { name: true } },
+          user: { select: { id: true, name: true } },
           book: { select: { title: true, slug: true } },
         },
       }),
@@ -172,9 +178,22 @@ export class PrismaHomepageRepository implements HomepageRepository {
         : [];
     });
     const popularBooks = popularRows.map((book) => toHomepageBook(book));
+    const featuredAggregate = featuredRow
+      ? await this.database.review.aggregate({
+          where: { bookId: featuredRow.id },
+          _avg: { rating: true },
+          _count: { rating: true },
+        })
+      : null;
 
     return {
-      featuredBook: popularBooks[0] ?? null,
+      featuredBook: featuredRow
+        ? toHomepageBook(
+            featuredRow,
+            featuredAggregate?._avg.rating,
+            featuredAggregate?._count.rating,
+          )
+        : (popularBooks[0] ?? null),
       popularBooks,
       highestRatedBooks,
       recentlyAddedBooks: recentlyAddedRows.map((book) => toHomepageBook(book)),

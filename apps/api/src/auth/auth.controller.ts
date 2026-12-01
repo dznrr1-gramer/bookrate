@@ -5,6 +5,7 @@ import {
   HttpCode,
   HttpStatus,
   Inject,
+  Patch,
   Post,
   Req,
   Res,
@@ -15,8 +16,10 @@ import { ApiOperation, ApiTags } from "@nestjs/swagger";
 import type { Request, Response } from "express";
 import {
   loginInputSchema,
+  passwordChangeSchema,
   registerInputSchema,
   type LoginInput,
+  type PasswordChangeInput,
   type RegisterInput,
 } from "@bookrate/validators";
 import { ZodValidationPipe } from "../common/pipes/zod-validation.pipe";
@@ -153,6 +156,24 @@ export class AuthController {
   session(@Req() request: AuthenticatedRequest) {
     const { id, email, name, role } = request.user;
     return { user: { id, email, name, role } };
+  }
+
+  @Patch("password")
+  @UseGuards(JwtAuthGuard, OriginGuard)
+  @ApiOperation({
+    summary: "Change the current authenticated reader's password",
+  })
+  async changePassword(
+    @Body(new ZodValidationPipe(passwordChangeSchema))
+    input: PasswordChangeInput,
+    @Req() request: AuthenticatedRequest,
+  ) {
+    await this.auth.changePassword(
+      request.user.id,
+      request.user.sessionId,
+      input,
+    );
+    return { success: true as const };
   }
 
   private setCookies(

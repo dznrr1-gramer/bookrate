@@ -18,6 +18,10 @@ describe("BookRate catalog", () => {
     expect(markup).toContain('value="fiksi"');
     expect(markup).toContain('value="4"');
     expect(markup).toContain("Memuat katalog...");
+    expect(markup).toContain("Cari di Open Library");
+    expect(markup).toContain("HASIL DARI OPEN LIBRARY");
+    expect(markup).toContain("belum masuk ke katalog BookRate");
+    expect(markup).toContain('id="open-library-query"');
   });
 
   test("supports a shared category URL without a search query", () => {

@@ -6,13 +6,21 @@ import {
   categoryCreateSchema,
   favoriteInputSchema,
   genreCreateSchema,
+  googleBooksImportSchema,
+  googleBooksSearchQuerySchema,
   loginInputSchema,
+  openLibraryImportSchema,
+  openLibrarySearchQuerySchema,
+  passwordChangeSchema,
   profileUpdateSchema,
   readingListInputSchema,
+  readingListQuerySchema,
   registerInputSchema,
   reviewCreateSchema,
+  reviewLikeQuerySchema,
   reviewQuerySchema,
   reviewUpdateSchema,
+  readingStatusUpdateSchema,
 } from "./index";
 
 describe("authentication and profile schemas", () => {
@@ -62,6 +70,34 @@ describe("authentication and profile schemas", () => {
       loginInputSchema.safeParse({
         email: "ayu@example.invalid",
         password: "",
+      }).success,
+    ).toBe(false);
+  });
+
+  test("requires a different strong password when changing passwords", () => {
+    expect(
+      passwordChangeSchema.safeParse({
+        currentPassword: "legacy-password",
+        newPassword: "a-secure-password",
+      }).success,
+    ).toBe(true);
+    expect(
+      passwordChangeSchema.safeParse({
+        currentPassword: "a-secure-password",
+        newPassword: "a-secure-password",
+      }).success,
+    ).toBe(false);
+    expect(
+      passwordChangeSchema.safeParse({
+        currentPassword: "",
+        newPassword: "short",
+      }).success,
+    ).toBe(false);
+    expect(
+      passwordChangeSchema.safeParse({
+        currentPassword: "legacy-password",
+        newPassword: "a-secure-password",
+        userId: "another-user",
       }).success,
     ).toBe(false);
   });
@@ -175,6 +211,64 @@ describe("catalog and taxonomy schemas", () => {
   });
 });
 
+describe("Google Books schemas", () => {
+  test("bounds and validates external search and import inputs", () => {
+    expect(googleBooksSearchQuerySchema.parse({ q: "  Book title  " })).toEqual(
+      { q: "Book title", page: 1, pageSize: 20 },
+    );
+    expect(googleBooksSearchQuerySchema.safeParse({ q: " " }).success).toBe(
+      false,
+    );
+    expect(
+      googleBooksSearchQuerySchema.safeParse({ q: "x".repeat(121) }).success,
+    ).toBe(false);
+    expect(
+      googleBooksSearchQuerySchema.safeParse({
+        q: "Book",
+        page: 0,
+        pageSize: 20,
+      }).success,
+    ).toBe(false);
+    expect(
+      googleBooksSearchQuerySchema.safeParse({
+        q: "Book",
+        page: 1,
+        pageSize: 41,
+      }).success,
+    ).toBe(false);
+    expect(googleBooksImportSchema.parse({ volumeId: "volume-1" })).toEqual({
+      volumeId: "volume-1",
+    });
+    expect(googleBooksImportSchema.safeParse({ volumeId: "" }).success).toBe(
+      false,
+    );
+    expect(
+      googleBooksImportSchema.safeParse({
+        volumeId: "volume-1",
+        key: "unexpected",
+      }).success,
+    ).toBe(false);
+  });
+});
+
+describe("Open Library schemas", () => {
+  test("bounds search inputs and accepts only Open Library work IDs", () => {
+    expect(openLibrarySearchQuerySchema.parse({ q: "  Book title  " })).toEqual(
+      { q: "Book title", page: 1, pageSize: 20 },
+    );
+    expect(
+      openLibrarySearchQuerySchema.safeParse({ q: "Book", pageSize: 21 })
+        .success,
+    ).toBe(false);
+    expect(openLibraryImportSchema.parse({ workId: "OL123W" })).toEqual({
+      workId: "OL123W",
+    });
+    expect(
+      openLibraryImportSchema.safeParse({ workId: "not-a-work" }).success,
+    ).toBe(false);
+  });
+});
+
 describe("reading and review schemas", () => {
   test("restricts review ratings to whole stars from one through five", () => {
     for (const rating of [1, 5]) {
@@ -203,8 +297,36 @@ describe("reading and review schemas", () => {
         rating: 5,
         content: "   ",
       }).success,
-    ).toBe(false);
+    ).toBe(true);
+    expect(
+      reviewCreateSchema.safeParse({
+        bookId: "book-1",
+        rating: 5,
+      }).success,
+    ).toBe(true);
     expect(reviewUpdateSchema.safeParse({}).success).toBe(false);
+  });
+
+  test("validates a bounded, unique list of review IDs for like status", () => {
+    expect(
+      reviewLikeQuerySchema.parse({ reviewIds: "review-1,review-2" }),
+    ).toEqual({ reviewIds: ["review-1", "review-2"] });
+    expect(
+      reviewLikeQuerySchema.safeParse({
+        reviewIds: "review-1,review-1",
+      }).success,
+    ).toBe(false);
+    expect(
+      reviewLikeQuerySchema.safeParse({ reviewIds: "review-1," }).success,
+    ).toBe(false);
+    expect(
+      reviewLikeQuerySchema.safeParse({
+        reviewIds: Array.from(
+          { length: 101 },
+          (_, index) => `review-${index}`,
+        ).join(","),
+      }).success,
+    ).toBe(false);
   });
 
   test("accepts only supported reading statuses and favorite inputs", () => {
@@ -223,5 +345,15 @@ describe("reading and review schemas", () => {
       true,
     );
     expect(favoriteInputSchema.safeParse({ bookId: "" }).success).toBe(false);
+    expect(readingListQuerySchema.parse({ status: "READ" })).toEqual({
+      status: "READ",
+    });
+    expect(readingListQuerySchema.safeParse({ status: "DONE" }).success).toBe(
+      false,
+    );
+    expect(
+      readingStatusUpdateSchema.safeParse({ status: "CURRENTLY_READING" })
+        .success,
+    ).toBe(true);
   });
 });

@@ -32,4 +32,5 @@ rotasi session, cookie security, CORS/CSRF, dan akses session.
 - Password di-hash dengan scrypt; refresh token acak disimpan sebagai SHA-256 hash. Access JWT berlaku 15 menit, session refresh 7 hari, dan rotasi session dilakukan secara atomik.
 - Access dan refresh cookie bersifat HttpOnly/SameSite=Lax; refresh cookie dibatasi ke `/api/v1/auth`. Cookie Secure aktif pada HTTPS/production. Logout menghapus session agar access JWT lama langsung tidak berlaku.
 - CORS berkredensial hanya mengizinkan `WEB_ORIGIN`; semua endpoint autentikasi yang mengubah state memvalidasi `Origin`. `AUTH_JWT_SECRET` wajib di production.
+- Registrasi membuat record pengguna dan session melalui Prisma ke PostgreSQL; password hanya disimpan sebagai hash.
 - Verifikasi selesai: seluruh lint, typecheck, test, dan build monorepo berhasil. Uji langsung register, session, duplikasi email, login, rotasi/replay refresh token, logout, dan pencabutan session berhasil; data akun uji dibersihkan.

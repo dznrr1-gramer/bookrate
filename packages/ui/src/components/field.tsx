@@ -25,6 +25,10 @@ export function Field({
   const descriptionId = description ? `${fieldId}-description` : undefined;
   const errorId = error ? `${fieldId}-error` : undefined;
   const describedBy = [descriptionId, errorId].filter(Boolean).join(" ");
+  const defaultIcon =
+    inputProps.type === "search" ? (
+      <Search aria-hidden="true" className="size-4 shrink-0 text-muted" />
+    ) : null;
 
   return (
     <div className="w-full">
@@ -34,9 +38,7 @@ export function Field({
       <div
         className={`flex min-h-12 items-center gap-3 rounded-full border border-border bg-page px-4 transition-colors focus-within:border-forest focus-within:ring-2 focus-within:ring-forest/15 ${error ? "border-danger" : ""}`}
       >
-        {icon ?? (
-          <Search aria-hidden="true" className="size-4 shrink-0 text-muted" />
-        )}
+        {icon ?? defaultIcon}
         <input
           {...inputProps}
           aria-describedby={describedBy || undefined}

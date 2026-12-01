@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { ArrowRight, Sparkles } from "lucide-react";
 import type { HomepageBook, HomepageData } from "@bookrate/types";
+import { HomepageBookCover } from "../components/homepage-book-cover";
 import {
   Button,
   Feedback,
@@ -11,16 +13,6 @@ import {
   SiteHeader,
 } from "@bookrate/ui";
 import { apiClient } from "../lib/api";
-
-const coverPalettes = [
-  "from-sky-950 via-blue-800 to-cyan-700",
-  "from-amber-900 via-orange-800 to-rose-700",
-  "from-emerald-950 via-teal-800 to-lime-800",
-  "from-stone-950 via-neutral-800 to-orange-800",
-  "from-red-950 via-rose-900 to-orange-800",
-  "from-indigo-950 via-violet-900 to-fuchsia-800",
-];
-const coverAccents = ["✳", "◉", "◌", "⌂", "✦", "⌁"];
 
 function subscribeToSearchQuery(onChange: () => void) {
   window.addEventListener("popstate", onChange);
@@ -35,49 +27,6 @@ function getServerSearchQuerySnapshot() {
   return "";
 }
 
-function getCoverIndex(book: HomepageBook) {
-  return (
-    [...book.id].reduce((sum, character) => sum + character.charCodeAt(0), 0) %
-    coverPalettes.length
-  );
-}
-
-function BookCover({
-  book,
-  large = false,
-}: {
-  book: HomepageBook;
-  large?: boolean;
-}) {
-  const coverIndex = getCoverIndex(book);
-
-  return (
-    <div
-      aria-label={`Sampul buku ${book.title}`}
-      className={`relative isolate flex aspect-[3/4] w-full flex-col justify-between overflow-hidden rounded-xl bg-gradient-to-br ${coverPalettes[coverIndex]} p-4 text-white shadow-lg ${large ? "max-w-[220px] p-6 sm:max-w-[250px]" : ""}`}
-      role="img"
-    >
-      <span
-        aria-hidden="true"
-        className="absolute -right-7 -top-8 -z-10 text-[140px] leading-none text-white/15"
-      >
-        {coverAccents[coverIndex]}
-      </span>
-      <span className="text-[9px] font-semibold tracking-[0.24em] text-white/85">
-        BOOKRATE EDITION
-      </span>
-      <span
-        className={`whitespace-pre-line font-serif font-bold leading-[0.95] tracking-wide drop-shadow-sm ${large ? "text-3xl sm:text-4xl" : "text-lg"}`}
-      >
-        {book.title.toLocaleUpperCase("id")}
-      </span>
-      <span className="line-clamp-1 text-[9px] font-medium tracking-[0.18em] text-white/90">
-        {book.authors.join(", ").toLocaleUpperCase("id")}
-      </span>
-    </div>
-  );
-}
-
 function BookCard({ book }: { book: HomepageBook }) {
   return (
     <article className="group min-w-0">
@@ -86,7 +35,7 @@ function BookCard({ book }: { book: HomepageBook }) {
         className="ui-focus-ring relative block rounded-xl"
         href={`/books/${encodeURIComponent(book.slug)}`}
       >
-        <BookCover book={book} />
+        <HomepageBookCover book={book} />
       </a>
       <div className="mt-3 flex items-start justify-between gap-2">
         <a
@@ -240,15 +189,16 @@ export default function Home() {
       <main id="konten-utama">
         <section
           aria-labelledby="hero-heading"
-          className="mx-auto grid min-w-0 max-w-7xl items-center gap-10 px-5 pb-16 pt-12 sm:px-8 md:grid-cols-[1.05fr_0.95fr] md:gap-16 md:pb-24 md:pt-20"
+          className="relative mx-auto mt-5 grid min-w-0 max-w-7xl items-center gap-10 overflow-hidden rounded-[2rem] border border-amber-200/70 bg-gradient-to-br from-amber-50 via-rose-50 to-indigo-50 px-6 py-10 shadow-sm sm:mx-8 sm:px-10 sm:py-14 md:grid-cols-[1.05fr_0.95fr] md:gap-16 md:py-16 lg:mx-auto"
           id="tentang"
         >
           <div className="max-w-xl">
-            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-sage bg-surface-muted px-3 py-1.5 text-xs font-semibold tracking-wide text-forest">
+            <p className="mb-5 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-white/80 px-3 py-1.5 text-xs font-semibold tracking-wide text-forest shadow-sm">
               <span
                 aria-hidden="true"
-                className="size-1.5 rounded-full bg-forest"
+                className="size-1.5 rounded-full bg-accent"
               />
+              <Sparkles aria-hidden="true" className="size-3.5 text-accent" />
               RUANG BACA MILIK BERSAMA
             </p>
             <h1
@@ -259,12 +209,12 @@ export default function Home() {
               <span className="text-forest italic">cerita.</span>
             </h1>
             <p className="mt-6 max-w-lg text-base leading-7 text-muted sm:text-lg sm:leading-8">
-              Temukan bacaan berikutnya dari rekomendasi pembaca, bagikan
-              ulasanmu, dan simpan semua perjalanan membaca di satu tempat.
+              Temukan buku yang cocok dengan suasana hatimu, dengarkan cerita
+              dari pembaca lain, dan abadikan setiap langkah perjalanan bacamu.
             </p>
             <form
               action="/books"
-              className="mt-8 flex max-w-lg flex-col gap-3 sm:flex-row"
+              className="mt-8 flex max-w-lg flex-col gap-3 rounded-2xl border border-white/80 bg-white/85 p-3 shadow-lg shadow-indigo-950/5 sm:flex-row"
               method="get"
             >
               <Field
@@ -278,16 +228,22 @@ export default function Home() {
                 type="search"
                 value={query}
               />
-              <Button className="shrink-0" type="submit">
-                Temukan buku <span aria-hidden="true">→</span>
+              <Button
+                className="shrink-0 bg-gradient-to-r from-forest to-indigo-800 hover:from-forest-dark hover:to-indigo-950"
+                type="submit"
+              >
+                Temukan buku{" "}
+                <ArrowRight aria-hidden="true" className="size-4" />
               </Button>
             </form>
-            <p className="mt-3 text-sm text-muted">Baca. Nilai. Ceritakan.</p>
+            <p className="mt-3 text-sm text-muted">
+              Baca. Rasakan. Bagikan ceritamu.
+            </p>
           </div>
 
           <div
             aria-label="Buku pilihan pembaca"
-            className="relative mx-auto flex w-full min-w-0 max-w-lg items-center justify-center py-4"
+            className="relative mx-auto flex w-full min-w-0 max-w-lg items-center justify-center rounded-[2rem] bg-white/35 py-6"
             id="pilihan"
           >
             <div
@@ -308,7 +264,7 @@ export default function Home() {
                       href={`/books/${encodeURIComponent(book.slug)}`}
                       key={book.id}
                     >
-                      <BookCover book={book} large={index === 1} />
+                      <HomepageBookCover book={book} large={index === 1} />
                     </a>
                   ))}
                 </div>
@@ -551,9 +507,12 @@ export default function Home() {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="font-semibold text-ink">
+                          <a
+                            className="ui-focus-ring rounded-sm font-semibold text-ink hover:text-forest"
+                            href={`/readers/${encodeURIComponent(review.userId)}`}
+                          >
                             {review.readerName}
-                          </p>
+                          </a>
                           <p className="mt-1 text-sm text-muted">
                             untuk{" "}
                             <a

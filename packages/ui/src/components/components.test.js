@@ -32,6 +32,18 @@ describe("shared UI components", () => {
     expect(markup).toContain("Email tidak valid.");
   });
 
+  test("shows the search icon only on search fields", () => {
+    const searchMarkup = renderToStaticMarkup(
+      createElement(Field, { id: "search", label: "Cari", type: "search" }),
+    );
+    const emailMarkup = renderToStaticMarkup(
+      createElement(Field, { id: "email", label: "Email", type: "email" }),
+    );
+
+    expect(searchMarkup).toContain("lucide-search");
+    expect(emailMarkup).not.toContain("lucide-search");
+  });
+
   test("exposes a rating as an accessible label", () => {
     const markup = renderToStaticMarkup(
       createElement(Rating, { value: 4.8, reviewCount: 12 }),

@@ -15,3 +15,12 @@
 - Tindakan destruktif memerlukan konfirmasi dan tidak meninggalkan relasi rusak.
 
 **Verifikasi:** Uji izin tiga role dan CRUD/moderasi pada dataset development.
+
+## Status implementasi
+
+- Panel admin menyediakan pengelolaan buku, penulis/penerbit, kategori/genre, akun, moderasi review, ringkasan, dan buku unggulan homepage.
+- Semua route admin memakai JWT dan pemeriksaan role `ADMIN`; operasi penting mencatat audit log dalam transaksi. Admin tidak dapat menurunkan role atau menangguhkan akun sendiri.
+- Penangguhan mencabut sesi dan mencegah login, refresh, serta validasi JWT berikutnya; penetapan buku unggulan menjaga hanya satu pilihan.
+- Verifikasi: test role guard mencakup Guest/User/Admin; test repository memeriksa transaksi audit dan buku unggulan; test autentikasi mencakup akun tersuspensi. Suite API lengkap lulus.
+
+**Status: Selesai.**

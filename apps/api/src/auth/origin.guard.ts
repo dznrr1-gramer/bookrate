@@ -12,6 +12,11 @@ interface AuthCookieConfig {
   webOrigin: string;
 }
 
+const LOCAL_WEB_ORIGINS = new Set([
+  "http://localhost:3000",
+  "http://127.0.0.1:3000",
+]);
+
 @Injectable()
 export class OriginGuard implements CanActivate {
   constructor(
@@ -20,7 +25,13 @@ export class OriginGuard implements CanActivate {
 
   canActivate(context: ExecutionContext) {
     const request = context.switchToHttp().getRequest<Request>();
-    if (request.headers.origin === this.config.webOrigin) {
+    const origin = request.headers.origin;
+    const allowedOrigins = new Set([
+      this.config.webOrigin,
+      ...LOCAL_WEB_ORIGINS,
+    ]);
+
+    if (origin && allowedOrigins.has(origin)) {
       return true;
     }
 

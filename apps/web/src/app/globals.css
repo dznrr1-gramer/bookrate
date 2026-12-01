@@ -3,14 +3,15 @@
 
 :root {
   color-scheme: light;
-  --background: #faf9f6;
+  --background: #fbf8f2;
   --surface: #ffffff;
-  --surface-muted: #f3f2ed;
+  --surface-muted: #f5f0e8;
   --foreground: #24241f;
   --muted: #716f67;
   --forest: #214c3b;
   --forest-dark: #173a2c;
   --sage: #9ab09d;
+  --accent: #e58b48;
   --border: #e7e5df;
   --danger: #b42318;
   --star: #936c22;
@@ -25,6 +26,7 @@
   --color-forest: var(--forest);
   --color-forest-dark: var(--forest-dark);
   --color-sage: var(--sage);
+  --color-accent: var(--accent);
   --color-border: var(--border);
   --color-danger: var(--danger);
   --color-star: var(--star);
@@ -45,8 +47,8 @@ body {
 }
 
 ::selection {
-  background: #d7e3d8;
-  color: #173a2c;
+  background: #f6d8bc;
+  color: #542f1d;
 }
 
 .ui-focus-ring:focus-visible {

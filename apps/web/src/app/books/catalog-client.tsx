@@ -1,8 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import type { CatalogData, HomepageBook } from "@bookrate/types";
+import { ArrowRight, Globe2, Search, Sparkles } from "lucide-react";
+import type {
+  CatalogData,
+  HomepageBook,
+  OpenLibrarySearchResult,
+  OpenLibrarySearchResponse,
+  ImportedOpenLibraryBook,
+} from "@bookrate/types";
 import { Button, Feedback, Rating, SiteFooter, SiteHeader } from "@bookrate/ui";
 import { apiClient } from "../../lib/api";
 
@@ -125,6 +132,64 @@ export default function CatalogClient({
   const [catalog, setCatalog] = useState<CatalogData | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const initialSearch = readFilters(initialQuery).search.trim();
+  const [openLibraryQuery, setOpenLibraryQuery] = useState(initialSearch);
+  const [openLibraryResults, setOpenLibraryResults] = useState<
+    OpenLibrarySearchResult[] | null
+  >(null);
+  const [openLibraryPagination, setOpenLibraryPagination] = useState<
+    OpenLibrarySearchResponse["pagination"] | null
+  >(null);
+  const [openLibraryError, setOpenLibraryError] = useState<string | null>(null);
+  const [openLibrarySearching, setOpenLibrarySearching] = useState(
+    Boolean(initialSearch),
+  );
+  const [openLibraryLoadingMore, setOpenLibraryLoadingMore] = useState(false);
+  const openLibrarySearchController = useRef<AbortController | null>(null);
+  const [importingWorkId, setImportingWorkId] = useState<string | null>(null);
+  const [importedBooks, setImportedBooks] = useState<
+    Record<string, ImportedOpenLibraryBook>
+  >({});
+
+  useEffect(() => {
+    if (!initialSearch) {
+      return;
+    }
+
+    const controller = new AbortController();
+    openLibrarySearchController.current = controller;
+    apiClient
+      .openLibrarySearch(initialSearch, 1, 20, controller.signal)
+      .then((response) => {
+        setOpenLibraryResults(response.items);
+        setOpenLibraryPagination(response.pagination);
+      })
+      .catch((error: unknown) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setOpenLibraryError(
+          error instanceof Error
+            ? error.message
+            : "Open Library tidak dapat diakses saat ini.",
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setOpenLibrarySearching(false);
+        }
+        if (openLibrarySearchController.current === controller) {
+          openLibrarySearchController.current = null;
+        }
+      });
+
+    return () => {
+      controller.abort();
+      if (openLibrarySearchController.current === controller) {
+        openLibrarySearchController.current = null;
+      }
+    };
+  }, [initialSearch]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -152,6 +217,108 @@ export default function CatalogClient({
   const isOutOfRange =
     Boolean(catalog?.pagination.total) && currentPage > totalPages;
 
+  async function searchOpenLibrary(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const query = openLibraryQuery.trim();
+    openLibrarySearchController.current?.abort();
+    if (!query) {
+      openLibrarySearchController.current = null;
+      setOpenLibrarySearching(false);
+      setOpenLibraryLoadingMore(false);
+      setOpenLibraryError("Masukkan judul, penulis, atau ISBN untuk mencari.");
+      return;
+    }
+
+    const controller = new AbortController();
+    openLibrarySearchController.current = controller;
+    setOpenLibrarySearching(true);
+    setOpenLibraryLoadingMore(false);
+    setOpenLibraryError(null);
+    setOpenLibraryResults(null);
+    setOpenLibraryPagination(null);
+    try {
+      const response = await apiClient.openLibrarySearch(
+        query,
+        1,
+        20,
+        controller.signal,
+      );
+      setOpenLibraryResults(response.items);
+      setOpenLibraryPagination(response.pagination);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      setOpenLibraryError(
+        error instanceof Error
+          ? error.message
+          : "Open Library tidak dapat diakses saat ini.",
+      );
+    } finally {
+      if (openLibrarySearchController.current === controller) {
+        openLibrarySearchController.current = null;
+        setOpenLibrarySearching(false);
+      }
+    }
+  }
+
+  async function loadMoreOpenLibraryBooks() {
+    if (!openLibraryQuery.trim() || !openLibraryPagination?.hasNextPage) return;
+
+    openLibrarySearchController.current?.abort();
+    const controller = new AbortController();
+    openLibrarySearchController.current = controller;
+    setOpenLibraryLoadingMore(true);
+    setOpenLibraryError(null);
+    try {
+      const response = await apiClient.openLibrarySearch(
+        openLibraryQuery.trim(),
+        openLibraryPagination.page + 1,
+        openLibraryPagination.pageSize,
+        controller.signal,
+      );
+      setOpenLibraryResults((current) => {
+        const existingIds = new Set((current ?? []).map((book) => book.workId));
+        const additional = response.items.filter(
+          (book) => !existingIds.has(book.workId),
+        );
+        return [...(current ?? []), ...additional];
+      });
+      setOpenLibraryPagination(response.pagination);
+    } catch (error) {
+      if (controller.signal.aborted) {
+        return;
+      }
+      setOpenLibraryError(
+        error instanceof Error
+          ? error.message
+          : "Halaman berikutnya tidak dapat dimuat. Hasil sebelumnya tetap tersedia.",
+      );
+    } finally {
+      if (openLibrarySearchController.current === controller) {
+        openLibrarySearchController.current = null;
+        setOpenLibraryLoadingMore(false);
+      }
+    }
+  }
+
+  async function importOpenLibraryBook(workId: string) {
+    setImportingWorkId(workId);
+    setOpenLibraryError(null);
+    try {
+      const imported = await apiClient.importOpenLibraryBook(workId);
+      setImportedBooks((current) => ({ ...current, [workId]: imported }));
+    } catch (error) {
+      setOpenLibraryError(
+        error instanceof Error
+          ? error.message
+          : "Buku tidak dapat diimpor saat ini.",
+      );
+    } finally {
+      setImportingWorkId(null);
+    }
+  }
+
   return (
     <div className="min-h-screen bg-page text-ink">
       <a
@@ -165,20 +332,44 @@ export default function CatalogClient({
         className="mx-auto min-h-[70vh] max-w-7xl px-5 py-10 sm:px-8 sm:py-14"
         id="konten-utama"
       >
-        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-forest">
-          KATALOG BOOKRATE
-        </p>
-        <h1 className="mt-3 font-serif text-4xl tracking-tight sm:text-5xl">
-          Jelajahi buku
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-6 text-muted">
-          Cari judul, penulis, atau ISBN, lalu persempit pilihan dengan
-          kategori, genre, dan rating pembaca.
-        </p>
+        <section className="relative isolate overflow-hidden rounded-[2rem] bg-gradient-to-br from-forest via-emerald-900 to-indigo-950 px-6 py-9 text-white shadow-xl shadow-forest/15 sm:px-10 sm:py-12">
+          <div
+            aria-hidden="true"
+            className="absolute -right-12 -top-20 -z-10 size-72 rounded-full bg-gradient-to-br from-amber-300/50 to-fuchsia-400/40 blur-3xl"
+          />
+          <div className="max-w-3xl">
+            <p className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-amber-100">
+              <Sparkles aria-hidden="true" className="size-3.5" />
+              Ruang untuk cerita berikutnya
+            </p>
+            <h1 className="mt-4 font-serif text-4xl tracking-tight sm:text-5xl">
+              Jelajahi buku, temukan cerita.
+            </h1>
+            <p className="mt-3 max-w-2xl text-sm leading-6 text-white/80 sm:text-base">
+              Cari judul, penulis, atau ISBN. Kami bantu menjelajahi koleksi
+              BookRate dan katalog Open Library untuk menemukan bacaan yang kamu
+              cari.
+            </p>
+            <div className="mt-5 flex flex-wrap gap-2 text-xs font-medium text-white/90">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Search aria-hidden="true" className="size-3.5" />
+                Pencarian mudah
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5">
+                <Globe2 aria-hidden="true" className="size-3.5" />
+                Katalog lebih luas
+              </span>
+            </div>
+          </div>
+          <ArrowRight
+            aria-hidden="true"
+            className="absolute bottom-8 right-9 hidden size-16 rotate-[-35deg] text-white/20 md:block"
+          />
+        </section>
 
         <form
           action="/books"
-          className="mt-8 grid gap-4 rounded-2xl border border-border bg-surface p-5 sm:grid-cols-2 lg:grid-cols-4"
+          className="relative mt-6 grid gap-4 rounded-2xl border border-amber-200/70 bg-white p-5 shadow-lg shadow-amber-900/5 sm:grid-cols-2 lg:grid-cols-4"
           method="get"
         >
           <label className="flex flex-col gap-2 text-sm font-medium text-ink sm:col-span-2">
@@ -317,6 +508,150 @@ export default function CatalogClient({
             </Link>
           </div>
         </form>
+
+        <section
+          aria-labelledby="open-library-heading"
+          className="mt-10 overflow-hidden rounded-[2rem] border border-indigo-100 bg-gradient-to-br from-amber-50 via-rose-50 to-indigo-50 p-5 shadow-sm sm:p-7"
+        >
+          <div className="max-w-3xl">
+            <p className="inline-flex items-center gap-2 rounded-full bg-white/75 px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] text-indigo-800">
+              <Globe2 aria-hidden="true" className="size-3.5" />
+              HASIL DARI OPEN LIBRARY
+            </p>
+            <h2
+              className="mt-2 font-serif text-2xl tracking-tight"
+              id="open-library-heading"
+            >
+              Cari di Open Library
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-muted">
+              Belum menemukan yang dicari? Cari judul, nama penulis, atau ISBN
+              di Open Library. Hasil di bawah belum masuk ke katalog BookRate.
+              Untuk memberi rating atau menulis ulasan di BookRate, tambahkan
+              buku ke katalog melalui tombol di samping hasil.
+            </p>
+          </div>
+          <form
+            className="mt-5 flex flex-col gap-3 sm:flex-row"
+            onSubmit={searchOpenLibrary}
+          >
+            <label className="sr-only" htmlFor="open-library-query">
+              Cari judul, penulis, atau ISBN di Open Library
+            </label>
+            <input
+              autoComplete="off"
+              className="ui-focus-ring min-h-11 flex-1 rounded-xl border border-border bg-page px-3 text-sm"
+              id="open-library-query"
+              maxLength={120}
+              onChange={(event) => setOpenLibraryQuery(event.target.value)}
+              placeholder="Misalnya: Laskar Pelangi, Andrea Hirata, atau ISBN"
+              type="search"
+              value={openLibraryQuery}
+            />
+            <Button disabled={openLibrarySearching} type="submit">
+              {openLibrarySearching ? "Sedang mencari..." : "Cari buku"}
+            </Button>
+          </form>
+
+          {openLibraryError ? (
+            <div className="mt-4">
+              <Feedback
+                description={openLibraryError}
+                status="error"
+                title="Pencarian atau penambahan buku gagal"
+              />
+            </div>
+          ) : null}
+          {openLibrarySearching ? (
+            <div className="mt-4">
+              <Feedback status="loading" title="Menjelajahi katalog buku..." />
+            </div>
+          ) : null}
+          {openLibraryResults && !openLibraryResults.length ? (
+            <div className="mt-4">
+              <Feedback
+                description="Coba kata kunci yang berbeda. Katalog lokal tetap tersedia di bawah."
+                status="empty"
+                title="Buku yang cocok belum ditemukan"
+              />
+            </div>
+          ) : null}
+          {openLibraryResults?.length ? (
+            <>
+              <ul className="mt-5 grid gap-3">
+                {openLibraryResults.map((book) => {
+                  const imported = importedBooks[book.workId];
+                  return (
+                    <li
+                      className="flex flex-col gap-4 rounded-xl border border-border bg-surface p-4 sm:flex-row sm:items-center"
+                      key={book.workId}
+                    >
+                      {book.coverImage ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          alt=""
+                          className="h-24 w-16 rounded-md object-cover"
+                          loading="lazy"
+                          src={book.coverImage}
+                        />
+                      ) : (
+                        <div
+                          aria-hidden="true"
+                          className="flex h-24 w-16 shrink-0 items-center justify-center rounded-md bg-surface-muted text-xs text-muted"
+                        >
+                          Tanpa sampul
+                        </div>
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <h3 className="font-semibold text-ink">{book.title}</h3>
+                        <p className="mt-1 text-sm text-muted">
+                          {book.authors.join(", ") || "Penulis tidak diketahui"}
+                        </p>
+                        <p className="mt-1 text-xs text-muted">
+                          {[book.publishedYear, book.publisher, book.isbn]
+                            .filter(Boolean)
+                            .join(" · ") || "Metadata tambahan tidak tersedia"}
+                        </p>
+                      </div>
+                      {imported ? (
+                        <Link
+                          className="ui-focus-ring shrink-0 rounded-full border border-sage px-4 py-2 text-center text-sm font-semibold text-forest hover:bg-surface-muted"
+                          href={`/books/${encodeURIComponent(imported.slug)}`}
+                        >
+                          {imported.imported
+                            ? "Berhasil ditambahkan, lihat detail"
+                            : "Sudah ada di katalog, lihat detail"}
+                        </Link>
+                      ) : (
+                        <Button
+                          disabled={importingWorkId !== null}
+                          onClick={() => importOpenLibraryBook(book.workId)}
+                        >
+                          {importingWorkId === book.workId
+                            ? "Menambahkan ke katalog..."
+                            : "Tambahkan buku ke katalog BookRate"}
+                        </Button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+              {openLibraryPagination?.hasNextPage ? (
+                <div className="mt-4 text-center">
+                  <Button
+                    disabled={openLibrarySearching || openLibraryLoadingMore}
+                    onClick={loadMoreOpenLibraryBooks}
+                    type="button"
+                  >
+                    {openLibraryLoadingMore
+                      ? "Memuat buku..."
+                      : "Muat lebih banyak buku"}
+                  </Button>
+                </div>
+              ) : null}
+            </>
+          ) : null}
+        </section>
 
         {loadError ? (
           <div className="mt-8">

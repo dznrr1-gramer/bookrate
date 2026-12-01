@@ -21,6 +21,8 @@ export async function createApiApplication(
       isProduction,
       jwtSecret,
       webOrigin: config.WEB_ORIGIN,
+      googleBooksApiKey: config.GOOGLE_BOOKS_API_KEY,
+      openLibraryContact: config.OPEN_LIBRARY_CONTACT,
     }),
     {
       logger: options.logger === false ? false : undefined,
@@ -28,12 +30,18 @@ export async function createApiApplication(
   );
 
   app.setGlobalPrefix("api/v1");
+  const allowedOrigins = new Set([
+    config.WEB_ORIGIN,
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+  ]);
+
   app.enableCors({
     origin: (
       origin: string | undefined,
       callback: (error: Error | null, allow?: boolean) => void,
     ) => {
-      callback(null, !origin || origin === config.WEB_ORIGIN);
+      callback(null, !origin || allowedOrigins.has(origin));
     },
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allowedHeaders: ["Content-Type", "Authorization"],

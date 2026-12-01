@@ -81,11 +81,12 @@ function toReview(review: {
   rating: number;
   content: string;
   createdAt: Date;
-  user: { name: string | null };
+  user: { id: string; name: string | null };
   _count: { likes: number };
 }): BookDetailReview {
   return {
     id: review.id,
+    userId: review.user.id,
     rating: review.rating,
     content: review.content,
     createdAt: review.createdAt.toISOString(),
@@ -145,7 +146,7 @@ export class PrismaBookDetailRepository implements BookDetailRepository {
             rating: true,
             content: true,
             createdAt: true,
-            user: { select: { name: true } },
+            user: { select: { id: true, name: true } },
             _count: { select: { likes: true } },
           },
         }),

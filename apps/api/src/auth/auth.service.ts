@@ -6,7 +6,11 @@ import {
 } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { createHash, randomBytes } from "node:crypto";
-import type { LoginInput, RegisterInput } from "@bookrate/validators";
+import type {
+  LoginInput,
+  PasswordChangeInput,
+  RegisterInput,
+} from "@bookrate/validators";
 import { AUTH_REPOSITORY } from "./auth.tokens";
 import { type AuthRepository, type AuthUserRecord } from "./auth.repository";
 import { hashPassword, verifyPassword } from "./password";
@@ -78,7 +82,7 @@ export class AuthService {
     const user = await this.repository.findUserByEmail(input.email);
     const passwordHash = user?.passwordHash ?? (await dummyPasswordHash);
     const isValidPassword = await verifyPassword(input.password, passwordHash);
-    if (!user || !user.passwordHash || !isValidPassword) {
+    if (!user || !user.passwordHash || !isValidPassword || user.isSuspended) {
       throw new UnauthorizedException({
         code: "INVALID_CREDENTIALS",
         message: "Invalid email or password.",
@@ -88,10 +92,33 @@ export class AuthService {
     return this.createSession(user);
   }
 
+  async changePassword(
+    userId: string,
+    sessionId: string,
+    input: PasswordChangeInput,
+  ) {
+    const user = await this.repository.findUserById(userId);
+    if (
+      !user?.passwordHash ||
+      !(await verifyPassword(input.currentPassword, user.passwordHash))
+    ) {
+      throw new UnauthorizedException({
+        code: "INVALID_CURRENT_PASSWORD",
+        message: "Current password is incorrect.",
+      });
+    }
+
+    await this.repository.updatePasswordHash({
+      userId,
+      passwordHash: await hashPassword(input.newPassword),
+      currentSessionId: sessionId,
+    });
+  }
+
   async refresh(refreshToken: string): Promise<AuthTokenBundle> {
     const oldTokenHash = hashSessionToken(refreshToken);
     const session = await this.repository.findSessionByTokenHash(oldTokenHash);
-    if (!session || session.expires <= new Date()) {
+    if (!session || session.expires <= new Date() || session.user.isSuspended) {
       throw this.invalidSession();
     }
 

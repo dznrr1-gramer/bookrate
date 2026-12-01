@@ -30,6 +30,10 @@ const serverEnvSchema = z.object({
     .default("http://localhost:3000"),
   AUTH_JWT_SECRET: z.string().min(32).optional(),
   GOOGLE_BOOKS_API_KEY: z.string().min(1).optional(),
+  OPEN_LIBRARY_CONTACT: z.preprocess(
+    (value) => (value === "" ? undefined : value),
+    z.string().email().optional(),
+  ),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

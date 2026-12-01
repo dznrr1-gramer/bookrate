@@ -57,7 +57,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       !session ||
       session.expires <= new Date() ||
       session.user.id !== parsedPayload.data.sub ||
-      session.user.role !== parsedPayload.data.role
+      session.user.role !== parsedPayload.data.role ||
+      session.user.isSuspended
     ) {
       throw new UnauthorizedException();
     }

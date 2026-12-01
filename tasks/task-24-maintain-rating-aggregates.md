@@ -15,3 +15,12 @@
 - Edit/hapus review memperbarui nilai yang terlihat.
 
 **Verifikasi:** Uji nilai awal, create, update, delete, serta beberapa operasi berdekatan terhadap hasil agregat.
+
+## Status implementasi
+
+- Review menjadi source of truth; agregat dihitung langsung oleh query database dan tidak disimpan terdenormalisasi, sehingga tidak ada nilai agregat terpisah yang perlu disinkronkan.
+- Katalog dan detail buku membaca rata-rata serta jumlah dari review aktif. Buku tanpa review mengembalikan rating `null` dan jumlah `0`.
+- Detail buku menampilkan “Belum ada rating” untuk buku tanpa review; kartu katalog tidak merender rating palsu.
+- Uji repository mencakup kondisi awal, dua review yang dibuat berdekatan, perubahan rating, dan penghapusan; hasil agregat mengikuti data review aktif.
+
+**Status: Selesai.**

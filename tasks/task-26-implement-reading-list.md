@@ -15,3 +15,12 @@
 - Perubahan status tercermin pada dashboard dan daftar terkait.
 
 **Verifikasi:** Uji seluruh transisi status, duplicate, unauthorized, serta filter per status.
+
+## Status implementasi
+
+- API reading list menyediakan tambah, ubah status, hapus, filter, dan pencarian entry per buku; semua query dan perubahan dibatasi ke user aktif.
+- Relasi unik user-buku mencegah entry ganda; perubahan status dan penghapusan memeriksa kepemilikan.
+- Dashboard dan halaman detail buku menampilkan serta memperbarui status daftar baca.
+- Verifikasi: test service/repository untuk seluruh status, duplikasi, kepemilikan, dan filter; suite API lengkap lulus.
+
+**Status: Selesai.**

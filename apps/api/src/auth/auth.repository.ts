@@ -9,6 +9,7 @@ export interface AuthUserRecord {
   email: string | null;
   name: string | null;
   role: AppRole;
+  isSuspended: boolean;
   passwordHash: string | null;
 }
 
@@ -25,6 +26,12 @@ export interface AuthRepository {
     passwordHash: string;
   }): Promise<AuthUserRecord>;
   findUserByEmail(email: string): Promise<AuthUserRecord | null>;
+  findUserById(id: string): Promise<AuthUserRecord | null>;
+  updatePasswordHash(input: {
+    userId: string;
+    passwordHash: string;
+    currentSessionId: string;
+  }): Promise<void>;
   createSession(input: {
     userId: string;
     sessionToken: string;
@@ -53,6 +60,7 @@ export class PrismaAuthRepository implements AuthRepository {
         email: true,
         name: true,
         role: true,
+        isSuspended: true,
         passwordHash: true,
       },
     });
@@ -66,9 +74,36 @@ export class PrismaAuthRepository implements AuthRepository {
         email: true,
         name: true,
         role: true,
+        isSuspended: true,
         passwordHash: true,
       },
     });
+  }
+
+  findUserById(id: string) {
+    return this.database.user.findUnique({
+      where: { id },
+      select: this.userSelection,
+    });
+  }
+
+  async updatePasswordHash(input: {
+    userId: string;
+    passwordHash: string;
+    currentSessionId: string;
+  }) {
+    await this.database.$transaction([
+      this.database.user.update({
+        where: { id: input.userId },
+        data: { passwordHash: input.passwordHash },
+      }),
+      this.database.session.deleteMany({
+        where: {
+          userId: input.userId,
+          id: { not: input.currentSessionId },
+        },
+      }),
+    ]);
   }
 
   createSession(input: {
@@ -127,6 +162,7 @@ export class PrismaAuthRepository implements AuthRepository {
     email: true,
     name: true,
     role: true,
+    isSuspended: true,
     passwordHash: true,
   } as const;
 }

@@ -28,6 +28,7 @@ class InMemoryAuthRepository implements AuthRepository {
       email: input.email,
       name: input.name,
       role: "USER",
+      isSuspended: false,
       passwordHash: input.passwordHash,
     };
     this.users.set(input.email, user);
@@ -36,6 +37,30 @@ class InMemoryAuthRepository implements AuthRepository {
 
   async findUserByEmail(email: string) {
     return this.users.get(email) ?? null;
+  }
+
+  async findUserById(id: string) {
+    return [...this.users.values()].find((user) => user.id === id) ?? null;
+  }
+
+  async updatePasswordHash(input: {
+    userId: string;
+    passwordHash: string;
+    currentSessionId: string;
+  }) {
+    const user = await this.findUserById(input.userId);
+    if (!user) {
+      throw new Error("User not found.");
+    }
+    user.passwordHash = input.passwordHash;
+    for (const [tokenHash, session] of this.sessions) {
+      if (
+        session.user.id === input.userId &&
+        session.id !== input.currentSessionId
+      ) {
+        this.sessions.delete(tokenHash);
+      }
+    }
   }
 
   async createSession(input: {
@@ -98,6 +123,13 @@ class InMemoryAuthRepository implements AuthRepository {
 
   get sessionTokenHashes() {
     return [...this.sessions.keys()];
+  }
+
+  suspendUser(email: string) {
+    const user = this.users.get(email);
+    if (user) {
+      user.isSuspended = true;
+    }
   }
 }
 
@@ -178,5 +210,100 @@ describe("authentication security", () => {
     expect(httpErrors[0].getStatus()).toBe(401);
     expect(httpErrors[1].getStatus()).toBe(401);
     expect(httpErrors[0].getResponse()).toEqual(httpErrors[1].getResponse());
+  });
+
+  test("changes the account password and revokes other sessions only", async () => {
+    const repository = new InMemoryAuthRepository();
+    const jwt = new JwtService({
+      secret: "test-secret-that-is-long-enough-for-jwt",
+    });
+    const auth = new AuthService(repository, jwt);
+    const registered = await auth.register({
+      name: "Reader",
+      email: "reader@example.invalid",
+      password: "a-secure-password",
+    });
+    const claims = await jwt.verifyAsync(registered.accessToken);
+    await repository.createSession({
+      userId: registered.user.id,
+      sessionToken: "another-session",
+      expires: new Date(Date.now() + 60_000),
+    });
+
+    await auth.changePassword(registered.user.id, claims.sid, {
+      currentPassword: "a-secure-password",
+      newPassword: "a-new-secure-password",
+    });
+
+    expect(repository.sessionCount).toBe(1);
+    await expect(
+      auth.login({
+        email: "reader@example.invalid",
+        password: "a-secure-password",
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+    await expect(
+      auth.login({
+        email: "reader@example.invalid",
+        password: "a-new-secure-password",
+      }),
+    ).resolves.toMatchObject({ user: { id: registered.user.id } });
+    await expect(auth.refresh(registered.refreshToken)).resolves.toMatchObject({
+      user: { id: registered.user.id },
+    });
+  });
+
+  test("rejects an incorrect current password without changing the account", async () => {
+    const repository = new InMemoryAuthRepository();
+    const jwt = new JwtService({
+      secret: "test-secret-that-is-long-enough-for-jwt",
+    });
+    const auth = new AuthService(repository, jwt);
+    const registered = await auth.register({
+      name: "Reader",
+      email: "reader@example.invalid",
+      password: "a-secure-password",
+    });
+    const claims = await jwt.verifyAsync(registered.accessToken);
+
+    await expect(
+      auth.changePassword(registered.user.id, claims.sid, {
+        currentPassword: "wrong-password",
+        newPassword: "a-new-secure-password",
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+
+    expect(repository.sessionCount).toBe(1);
+    await expect(
+      auth.login({
+        email: "reader@example.invalid",
+        password: "a-secure-password",
+      }),
+    ).resolves.toMatchObject({ user: { id: registered.user.id } });
+  });
+
+  test("prevents suspended accounts from logging in or refreshing sessions", async () => {
+    const repository = new InMemoryAuthRepository();
+    const auth = new AuthService(
+      repository,
+      new JwtService({ secret: "test-secret-that-is-long-enough-for-jwt" }),
+    );
+    const registered = await auth.register({
+      name: "Reader",
+      email: "reader@example.invalid",
+      password: "a-secure-password",
+    });
+
+    repository.suspendUser("reader@example.invalid");
+
+    await expect(
+      auth.login({
+        email: "reader@example.invalid",
+        password: "a-secure-password",
+      }),
+    ).rejects.toMatchObject({ status: 401 });
+    await expect(auth.refresh(registered.refreshToken)).rejects.toMatchObject({
+      status: 401,
+    });
   });
 });

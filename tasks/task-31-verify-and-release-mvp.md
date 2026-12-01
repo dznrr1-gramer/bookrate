@@ -16,3 +16,13 @@
 - Tidak ada secret dalam repository dan tidak ada ketergantungan database cloud.
 
 **Verifikasi:** Jalankan seluruh command release dari root Bun/Turborepo dan ikuti setup lokal dari keadaan repository bersih.
+
+## Status implementasi
+
+- Verifikasi release root lulus: `bun run lint`, `bun run typecheck`, `bun run test`, dan `bun run build`.
+- Prisma schema valid; migrasi `20261124090000_admin_tools` telah diterapkan ke PostgreSQL lokal dengan persetujuan pengguna dan `db:status` mengonfirmasi schema up to date.
+- Test suite meliputi bootstrap API dan autentikasi/role, review dan agregat, reading list, favorit, statistik dashboard, admin, Google Books provider/import, UI katalog, dan validator.
+- README mendokumentasikan setup PostgreSQL, migrasi, seed, serta konfigurasi Google Books; `.env` tetap di-ignore Git dan API key tidak dikirim ke browser.
+- Pemeriksaan provider menggunakan mock agar test deterministik; konektivitas live Google Books dan seed ulang tidak dijalankan. Instruksi menjalankan seed tetap tersedia untuk developer.
+
+**Status: Selesai.**

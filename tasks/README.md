@@ -1,6 +1,6 @@
 # BookRate Implementation Tasks
 
-Dokumen ini mengindeks 31 task implementasi MVP BookRate. **Satu task = satu file**; kerjakan dan verifikasi satu per satu sesuai nomor, kecuali task independen yang dapat dikerjakan paralel setelah dependensinya selesai.
+Dokumen ini mengindeks 37 task implementasi MVP BookRate. **Satu task = satu file**; kerjakan dan verifikasi satu per satu sesuai nomor, kecuali task independen yang dapat dikerjakan paralel setelah dependensinya selesai.
 
 ## Standar proyek
 
@@ -49,11 +49,18 @@ Dokumen ini mengindeks 31 task implementasi MVP BookRate. **Satu task = satu fil
 | 29 | Admin panel | [task-29-build-admin-panel.md](./task-29-build-admin-panel.md) |
 | 30 | Integrasi Google Books API | [task-30-integrate-google-books-api.md](./task-30-integrate-google-books-api.md) |
 | 31 | Verifikasi MVP | [task-31-verify-and-release-mvp.md](./task-31-verify-and-release-mvp.md) |
+| 32 | Menghubungkan pencarian dengan Open Library | [task-32-connect-search-to-open-library.md](./task-32-connect-search-to-open-library.md) |
+| 33 | Memperbarui tampilan beranda | [task-33-refresh-homepage-visuals.md](./task-33-refresh-homepage-visuals.md) |
+| 34 | Memperbarui tampilan katalog | [task-34-refresh-catalog-visuals.md](./task-34-refresh-catalog-visuals.md) |
+| 35 | Melengkapi pengaturan profil akun | [task-35-complete-account-profile.md](./task-35-complete-account-profile.md) |
+| 36 | Menambahkan perubahan kata sandi akun | [task-36-add-password-management.md](./task-36-add-password-management.md) |
+| 37 | Memperjelas aksi hasil pencarian eksternal | [task-37-clarify-external-search-actions.md](./task-37-clarify-external-search-actions.md) |
 
 ## Task backend tambahan
 
-Kerjakan API-01 setelah Task 08 dan sebelum Task 09–31. Task ini menyiapkan backend terpisah yang menjadi fondasi bagi implementasi fitur backend pada task bernomor.
+Kerjakan API-01 setelah Task 08 dan sebelum Task 09–31. API-02 adalah task terpisah untuk memperluas pencarian eksternal setelah integrasi Google Books pada Task 30.
 
 | ID | Task | File |
 |---|---|---|
 | API-01 | Menyiapkan NestJS REST API | [task-api-01-bootstrap-nestjs-rest-api.md](./task-api-01-bootstrap-nestjs-rest-api.md) |
+| API-02 | Memperluas pencarian buku eksternal | [task-api-02-expand-external-book-search.md](./task-api-02-expand-external-book-search.md) |

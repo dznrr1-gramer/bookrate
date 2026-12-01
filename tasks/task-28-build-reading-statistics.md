@@ -15,3 +15,12 @@
 - Chart memiliki label, aksesibilitas, dan fallback data kosong.
 
 **Verifikasi:** Bandingkan statistik UI dengan query source data pada beberapa fixture.
+
+## Status implementasi
+
+- Statistik dihitung dari data user aktif: jumlah entry `READ`, total buku yang tercatat selesai, review, favorit, dan jumlah reading list per status.
+- Tren enam bulan menggunakan tanggal pembaruan entry berstatus `READ`; UI menjelaskan bahwa data ini bukan riwayat penyelesaian historis.
+- Dashboard menyajikan label dan meter aksesibel, termasuk tampilan untuk nilai nol.
+- Verifikasi: test repository membandingkan ringkasan dengan fixture dan menguji user yang tidak ditemukan; suite API lengkap lulus.
+
+**Status: Selesai.**

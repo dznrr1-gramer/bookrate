@@ -49,6 +49,12 @@ describe("BookRate API bootstrap", () => {
     expect(openApi.paths["/api/v1/homepage"]).toBeDefined();
     expect(openApi.paths["/api/v1/books"]).toBeDefined();
     expect(openApi.paths["/api/v1/books/{slug}"]).toBeDefined();
+    expect(openApi.paths["/api/v1/users/{id}"]).toBeDefined();
+    expect(openApi.paths["/api/v1/google-books/search"]).toBeDefined();
+    expect(openApi.paths["/api/v1/google-books/import"]).toBeDefined();
+    expect(openApi.paths["/api/v1/open-library/search"]).toBeDefined();
+    expect(openApi.paths["/api/v1/open-library/import"]).toBeDefined();
+    expect(openApi.paths["/api/v1/auth/password"]).toBeDefined();
   });
 
   test("rejects invalid catalog and book-detail parameters before repository access", async () => {
@@ -75,6 +81,98 @@ describe("BookRate API bootstrap", () => {
       `${baseUrl}/books/laut-bercerita?page=0`,
     );
     expect(invalidReviewPage.status).toBe(400);
+
+    const invalidProfilePage = await fetch(`${baseUrl}/users/reader-1?page=0`);
+    expect(invalidProfilePage.status).toBe(400);
+  });
+
+  test("requires authentication for review likes and reading lists", async () => {
+    await startApp();
+
+    const likeResponse = await fetch(`${baseUrl}/reviews/review-1/likes`, {
+      method: "PUT",
+    });
+    expect(likeResponse.status).toBe(401);
+
+    const readingListResponse = await fetch(`${baseUrl}/reading-list`);
+    expect(readingListResponse.status).toBe(401);
+
+    const profileResponse = await fetch(`${baseUrl}/me`);
+    expect(profileResponse.status).toBe(401);
+
+    const profileUpdateResponse = await fetch(`${baseUrl}/me`, {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ name: "Other reader" }),
+    });
+    expect(profileUpdateResponse.status).toBe(401);
+
+    const passwordChangeResponse = await fetch(`${baseUrl}/auth/password`, {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+        origin: config.WEB_ORIGIN,
+      },
+      body: JSON.stringify({
+        currentPassword: "old-password",
+        newPassword: "a-new-secure-password",
+      }),
+    });
+    expect(passwordChangeResponse.status).toBe(401);
+
+    const favoriteResponse = await fetch(`${baseUrl}/favorites/book-1`, {
+      method: "PUT",
+    });
+    expect(favoriteResponse.status).toBe(401);
+
+    const adminResponse = await fetch(`${baseUrl}/admin/summary`);
+    expect(adminResponse.status).toBe(401);
+
+    const googleBooksImportResponse = await fetch(
+      `${baseUrl}/google-books/import`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ volumeId: "volume-1" }),
+      },
+    );
+    expect(googleBooksImportResponse.status).toBe(401);
+
+    const openLibraryImportResponse = await fetch(
+      `${baseUrl}/open-library/import`,
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ workId: "OL123W" }),
+      },
+    );
+    expect(openLibraryImportResponse.status).toBe(401);
+  });
+
+  test("validates Google Books search queries before calling the provider", async () => {
+    await startApp();
+
+    const invalidSearch = await fetch(
+      `${baseUrl}/google-books/search?unexpected=value`,
+    );
+    expect(invalidSearch.status).toBe(400);
+    const payload = (await invalidSearch.json()) as {
+      error: { code: string };
+    };
+    expect(payload.error.code).toBe("VALIDATION_FAILED");
+  });
+
+  test("validates Open Library search queries before calling the provider", async () => {
+    await startApp();
+
+    const invalidSearch = await fetch(
+      `${baseUrl}/open-library/search?unexpected=value`,
+    );
+    expect(invalidSearch.status).toBe(400);
+    const payload = (await invalidSearch.json()) as {
+      error: { code: string };
+    };
+    expect(payload.error.code).toBe("VALIDATION_FAILED");
   });
 
   test("validates request bodies and returns a consistent error envelope", async () => {
@@ -148,6 +246,19 @@ describe("BookRate API bootstrap", () => {
     expect(allowedOrigin.headers.get("access-control-allow-credentials")).toBe(
       "true",
     );
+
+    const localhostAliasResponse = await fetch(`${baseUrl}/auth/login`, {
+      method: "POST",
+      headers: {
+        origin: "http://localhost:3000",
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ email: "invalid", password: "" }),
+    });
+    expect(localhostAliasResponse.status).toBe(400);
+    expect(
+      localhostAliasResponse.headers.get("access-control-allow-origin"),
+    ).toBe("http://localhost:3000");
   });
 
   test("omits development-only validation routes and docs in production", async () => {

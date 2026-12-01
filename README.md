@@ -796,10 +796,20 @@ port `API_PORT` (default `4000`). Endpoint health ada di
 `http://localhost:4000/api/v1/docs`. Web memakai API client dan
 `NEXT_PUBLIC_API_URL`; web tidak mengimpor Prisma atau mengakses PostgreSQL.
 
-Google Books API terpisah dari REST API BookRate. Integrasi itu hanya dibutuhkan
-untuk pencarian/impor metadata dari Google Books, dan menggunakan
-`GOOGLE_BOOKS_API_KEY` opsional pada server. Katalog lokal tetap bekerja tanpa
-API key Google.
+Open Library digunakan untuk pencarian metadata eksternal tanpa API key.
+Endpoint `GET /api/v1/open-library/search?q=...` menampilkan hasil terpisah
+dari katalog lokal; `POST /api/v1/open-library/import` mengimpor satu buku
+secara eksplisit dan memerlukan sesi pengguna aktif. Pencarian eksternal
+dihormati pada batas satu permintaan per detik dan hasil yang sama di-cache
+selama lima menit. `OPEN_LIBRARY_CONTACT` opsional dapat diisi dengan email
+kontak aplikasi agar dikirim pada header identifikasi Open Library.
+
+Google Books API lama tetap tersedia melalui endpoint
+`GET /api/v1/google-books/search?q=...` dan
+`POST /api/v1/google-books/import`; API key server `GOOGLE_BOOKS_API_KEY`
+tetap opsional. Hasil dari kedua sumber hanya menjadi bagian katalog lokal
+setelah diimpor. Impor memeriksa ID eksternal dan ISBN agar buku yang sudah ada
+dibuka tanpa menimpa metadata editorial maupun relasi komunitasnya.
 
 #### Kontrak autentikasi web/API
 

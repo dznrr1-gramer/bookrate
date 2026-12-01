@@ -8,7 +8,7 @@ export const slugSchema = z
   .min(1)
   .max(120)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const idSchema = z.string().trim().min(1).max(128);
+export const idSchema = z.string().trim().min(1).max(128);
 const descriptionSchema = z.string().trim().max(20_000).nullable().optional();
 const passwordSchema = z.string().min(12).max(128);
 const httpUrlSchema = z
@@ -57,6 +57,17 @@ export const loginInputSchema = z
     password: z.string().min(1).max(128),
   })
   .strict();
+
+export const passwordChangeSchema = z
+  .object({
+    currentPassword: z.string().min(1).max(128),
+    newPassword: passwordSchema,
+  })
+  .strict()
+  .refine((value) => value.currentPassword !== value.newPassword, {
+    path: ["newPassword"],
+    message: "New password must be different from the current password.",
+  });
 
 export const profileUpdateSchema = z
   .object({
@@ -112,6 +123,63 @@ const taxonomyFields = {
 
 export const categoryCreateSchema = z.object(taxonomyFields).strict();
 export const genreCreateSchema = z.object(taxonomyFields).strict();
+export const authorCreateSchema = z
+  .object({
+    name: nameSchema,
+    bio: z.string().trim().max(20_000).nullable().optional(),
+  })
+  .strict();
+export const publisherCreateSchema = z.object({ name: nameSchema }).strict();
+
+export const authorUpdateSchema = authorCreateSchema
+  .partial()
+  .strict()
+  .refine(hasUpdates, { message: "At least one author field is required." });
+export const publisherUpdateSchema = publisherCreateSchema
+  .partial()
+  .strict()
+  .refine(hasUpdates, { message: "At least one publisher field is required." });
+
+export const adminUserUpdateSchema = z
+  .object({
+    role: z.enum(["USER", "ADMIN"]).optional(),
+    isSuspended: z.boolean().optional(),
+  })
+  .strict()
+  .refine(hasUpdates, { message: "At least one account field is required." });
+
+export const homepageFeaturedBookSchema = z
+  .object({ bookId: idSchema.nullable() })
+  .strict();
+
+export const googleBooksSearchQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(120),
+    page: z.coerce.number().int().min(1).max(100).default(1),
+    pageSize: z.coerce.number().int().min(1).max(40).default(20),
+  })
+  .strict();
+
+export const googleBooksImportSchema = z
+  .object({ volumeId: z.string().trim().min(1).max(128) })
+  .strict();
+
+export const openLibrarySearchQuerySchema = z
+  .object({
+    q: z.string().trim().min(1).max(120),
+    page: z.coerce.number().int().min(1).max(100).default(1),
+    pageSize: z.coerce.number().int().min(1).max(20).default(20),
+  })
+  .strict();
+
+export const openLibraryImportSchema = z
+  .object({
+    workId: z
+      .string()
+      .trim()
+      .regex(/^OL\d+W$/),
+  })
+  .strict();
 
 export const categoryUpdateSchema = z
   .object(taxonomyFields)
@@ -129,14 +197,14 @@ export const reviewCreateSchema = z
   .object({
     bookId: idSchema,
     rating: ratingSchema,
-    content: z.string().trim().min(1).max(5_000),
+    content: z.string().trim().max(5_000).default(""),
   })
   .strict();
 
 export const reviewUpdateSchema = z
   .object({
     rating: ratingSchema.optional(),
-    content: z.string().trim().min(1).max(5_000).optional(),
+    content: z.string().trim().max(5_000).optional(),
   })
   .strict()
   .refine(hasUpdates, { message: "At least one review field is required." });
@@ -152,6 +220,14 @@ export const readingListInputSchema = z
     bookId: idSchema,
     status: readingStatusSchema,
   })
+  .strict();
+
+export const readingListQuerySchema = z
+  .object({ status: readingStatusSchema.optional() })
+  .strict();
+
+export const readingStatusUpdateSchema = z
+  .object({ status: readingStatusSchema })
   .strict();
 
 export const catalogQuerySchema = z
@@ -176,8 +252,23 @@ export const reviewQuerySchema = z
   })
   .strict();
 
+export const reviewLikeQuerySchema = z
+  .object({
+    reviewIds: z
+      .string()
+      .min(1)
+      .max(12_899)
+      .transform((value) => value.split(","))
+      .pipe(z.array(idSchema).min(1).max(100))
+      .refine((ids) => new Set(ids).size === ids.length, {
+        message: "Review IDs must be unique.",
+      }),
+  })
+  .strict();
+
 export type RegisterInput = z.infer<typeof registerInputSchema>;
 export type LoginInput = z.infer<typeof loginInputSchema>;
+export type PasswordChangeInput = z.infer<typeof passwordChangeSchema>;
 export type ProfileUpdateInput = z.infer<typeof profileUpdateSchema>;
 export type BookCreateInput = z.infer<typeof bookCreateSchema>;
 export type BookUpdateInput = z.infer<typeof bookUpdateSchema>;
@@ -185,11 +276,32 @@ export type CategoryCreateInput = z.infer<typeof categoryCreateSchema>;
 export type CategoryUpdateInput = z.infer<typeof categoryUpdateSchema>;
 export type GenreCreateInput = z.infer<typeof genreCreateSchema>;
 export type GenreUpdateInput = z.infer<typeof genreUpdateSchema>;
+export type AuthorCreateInput = z.infer<typeof authorCreateSchema>;
+export type AuthorUpdateInput = z.infer<typeof authorUpdateSchema>;
+export type PublisherCreateInput = z.infer<typeof publisherCreateSchema>;
+export type PublisherUpdateInput = z.infer<typeof publisherUpdateSchema>;
+export type AdminUserUpdateInput = z.infer<typeof adminUserUpdateSchema>;
+export type HomepageFeaturedBookInput = z.infer<
+  typeof homepageFeaturedBookSchema
+>;
+export type GoogleBooksSearchQuery = z.infer<
+  typeof googleBooksSearchQuerySchema
+>;
+export type GoogleBooksImportInput = z.infer<typeof googleBooksImportSchema>;
+export type OpenLibrarySearchQuery = z.infer<
+  typeof openLibrarySearchQuerySchema
+>;
+export type OpenLibraryImportInput = z.infer<typeof openLibraryImportSchema>;
 export type ReviewCreateInput = z.infer<typeof reviewCreateSchema>;
 export type ReviewUpdateInput = z.infer<typeof reviewUpdateSchema>;
 export type FavoriteInput = z.infer<typeof favoriteInputSchema>;
 export type ReadingListInput = z.infer<typeof readingListInputSchema>;
+export type ReadingListQuery = z.infer<typeof readingListQuerySchema>;
+export type ReadingStatusUpdateInput = z.infer<
+  typeof readingStatusUpdateSchema
+>;
 export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
 export type ReviewQuery = z.infer<typeof reviewQuerySchema>;
+export type ReviewLikeQuery = z.infer<typeof reviewLikeQuerySchema>;
 export type ReadingStatusInput = z.infer<typeof readingStatusSchema>;
 export type BookRatingInput = z.infer<typeof ratingSchema>;

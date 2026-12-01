@@ -15,3 +15,11 @@
 - Guest diminta login tanpa menyebabkan mutation.
 
 **Verifikasi:** Uji add/remove berulang, akun berbeda, Guest, dan daftar kosong.
+
+## Status implementasi
+
+- API favorit memakai upsert pada pasangan user-buku dan penghapusan terbatas pada user aktif; daftar dan status favorit tersedia untuk dashboard serta halaman detail.
+- Semua endpoint perubahan dilindungi autentikasi; Guest ditolak sebelum mutation.
+- Verifikasi: test repository/service menguji add/remove berulang, buku tidak ditemukan, dan pasangan user-buku; test bootstrap menguji penolakan Guest. Suite API lengkap lulus.
+
+**Status: Selesai.**

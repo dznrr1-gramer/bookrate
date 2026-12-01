@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import type { PrismaClient } from "@bookrate/database";
 import { PrismaBookDetailRepository } from "./book-detail.repository";
+import { PrismaReviewRepository } from "../reviews/reviews.repository";
 
 const book = {
   id: "book-1",
@@ -62,7 +63,7 @@ describe("PrismaBookDetailRepository", () => {
               rating: 5,
               content: "Kisah yang berkesan.",
               createdAt: new Date("2026-01-02T03:04:05.000Z"),
-              user: { name: "Ayu Pembaca" },
+              user: { id: "reader-1", name: "Ayu Pembaca" },
               _count: { likes: 3 },
             },
           ];
@@ -100,6 +101,7 @@ describe("PrismaBookDetailRepository", () => {
       reviews: [
         {
           rating: 5,
+          userId: "reader-1",
           readerName: "Ayu Pembaca",
           likeCount: 3,
         },
@@ -191,5 +193,132 @@ describe("PrismaBookDetailRepository", () => {
       pagination: { total: 0, totalPages: 0 },
     });
     expect(relatedQueryCount).toBe(0);
+  });
+
+  test("reflects nearby review creates, updates, and deletes in live aggregates", async () => {
+    const activeReviews: Array<{
+      id: string;
+      userId: string;
+      bookId: string;
+      rating: number;
+      content: string;
+      createdAt: Date;
+      updatedAt: Date;
+    }> = [];
+    let nextReviewId = 0;
+    const database = {
+      book: {
+        findUnique: async () => book,
+        findMany: async () => [],
+      },
+      review: {
+        aggregate: async ({ where }: { where: { bookId: string } }) => {
+          const matchingReviews = activeReviews.filter(
+            (review) => review.bookId === where.bookId,
+          );
+          return {
+            _avg: {
+              rating: matchingReviews.length
+                ? matchingReviews.reduce(
+                    (total, review) => total + review.rating,
+                    0,
+                  ) / matchingReviews.length
+                : null,
+            },
+            _count: { rating: matchingReviews.length },
+          };
+        },
+        count: async ({ where }: { where: { bookId: string } }) =>
+          activeReviews.filter((review) => review.bookId === where.bookId)
+            .length,
+        findMany: async () => [],
+        groupBy: async () => [],
+        create: async ({
+          data,
+        }: {
+          data: {
+            userId: string;
+            bookId: string;
+            rating: number;
+            content: string;
+          };
+        }) => {
+          const now = new Date();
+          const createdReview = {
+            ...data,
+            id: `review-${++nextReviewId}`,
+            createdAt: now,
+            updatedAt: now,
+          };
+          activeReviews.push(createdReview);
+          return createdReview;
+        },
+        update: async ({
+          where,
+          data,
+        }: {
+          where: { id: string };
+          data: { rating?: number; content?: string };
+        }) => {
+          const review = activeReviews.find((item) => item.id === where.id);
+          if (!review) {
+            throw new Error("Review not found.");
+          }
+          Object.assign(review, data);
+          return review;
+        },
+        delete: async ({ where }: { where: { id: string } }) => {
+          const reviewIndex = activeReviews.findIndex(
+            (item) => item.id === where.id,
+          );
+          if (reviewIndex === -1) {
+            throw new Error("Review not found.");
+          }
+          return activeReviews.splice(reviewIndex, 1)[0];
+        },
+      },
+    };
+    const reviewRepository = new PrismaReviewRepository(
+      database as unknown as PrismaClient,
+    );
+    const bookDetailRepository = new PrismaBookDetailRepository(
+      database as unknown as PrismaClient,
+    );
+    const getRating = async () => {
+      const result = await bookDetailRepository.getBookDetail(
+        "laut-bercerita",
+        {
+          sort: "newest",
+          direction: "desc",
+          page: 1,
+          pageSize: 20,
+        },
+      );
+      return result?.book;
+    };
+
+    expect(await getRating()).toMatchObject({ rating: null, reviewCount: 0 });
+
+    const [firstReview, secondReview] = await Promise.all([
+      reviewRepository.createReview({
+        userId: "reader-1",
+        bookId: book.id,
+        rating: 4,
+        content: "Bagus",
+      }),
+      reviewRepository.createReview({
+        userId: "reader-2",
+        bookId: book.id,
+        rating: 2,
+        content: "Cukup",
+      }),
+    ]);
+    expect(await getRating()).toMatchObject({ rating: 3, reviewCount: 2 });
+
+    await reviewRepository.updateReview(secondReview.id, { rating: 5 });
+    expect(await getRating()).toMatchObject({ rating: 4.5, reviewCount: 2 });
+
+    await reviewRepository.deleteReview(firstReview.id);
+    expect(await getRating()).toMatchObject({ rating: 5, reviewCount: 1 });
   });
 });

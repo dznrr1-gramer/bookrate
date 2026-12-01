@@ -20,3 +20,12 @@
 - Tidak ada credential atau secret yang terekspos di client maupun repository.
 
 **Verifikasi:** Uji pemetaan metadata lengkap/minimal, hasil kosong, error dan rate limit provider, impor sukses, impor berulang, konflik ISBN, serta penggunaan katalog lokal saat provider tidak tersedia.
+
+## Status implementasi
+
+- API server mencari Google Books dan memetakan metadata yang tersedia; key opsional hanya digunakan server-side. Endpoint impor memerlukan sesi aktif dan membuat entri lokal beserta relasi penulis/penerbit.
+- Hasil eksternal memiliki bagian dan aksi impor tersendiri pada katalog. Error pencarian/impor ditampilkan terpisah sehingga katalog lokal tetap dapat dimuat.
+- Impor memakai volume ID dan ISBN untuk deduplikasi; konflik unik akibat request bersamaan mengambil ulang entri lokal, sedangkan buku lokal ber-ISBN sama tidak ditimpa.
+- Verifikasi: test provider mencakup metadata lengkap/minimal, hasil kosong, respons invalid, timeout, rate limit, dan key tidak muncul di hasil; test service/repository mencakup impor, pengulangan, konflik ISBN, dan transaksi persistensi. Test bootstrap memeriksa validasi pencarian dan penolakan Guest pada impor.
+
+**Status: Selesai.**

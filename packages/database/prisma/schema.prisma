@@ -19,22 +19,24 @@ enum ReadingStatus {
 }
 
 model User {
-  id            String        @id @default(cuid())
-  name          String?
-  email         String?       @unique
-  emailVerified DateTime?
-  image         String?
-  passwordHash  String?
-  bio           String?       @db.Text
-  role          Role          @default(USER)
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  accounts      Account[]
-  sessions      Session[]
-  reviews       Review[]
-  reviewLikes   ReviewLike[]
-  favorites     Favorite[]
-  readingList   ReadingList[]
+  id             String          @id @default(cuid())
+  name           String?
+  email          String?         @unique
+  emailVerified  DateTime?
+  image          String?
+  passwordHash   String?
+  bio            String?         @db.Text
+  role           Role            @default(USER)
+  isSuspended    Boolean         @default(false)
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  accounts       Account[]
+  sessions       Session[]
+  reviews        Review[]
+  reviewLikes    ReviewLike[]
+  favorites      Favorite[]
+  readingList    ReadingList[]
+  adminAuditLogs AdminAuditLog[]
 }
 
 model Account {
@@ -79,6 +81,8 @@ model Book {
   language            String?
   coverImage          String?
   googleBooksVolumeId String?       @unique
+  openLibraryWorkId   String?       @unique
+  isFeatured          Boolean       @default(false)
   publisherId         String?
   publisher           Publisher?    @relation(fields: [publisherId], references: [id], onDelete: SetNull)
   authors             Author[]
@@ -92,6 +96,7 @@ model Book {
 
   @@index([title])
   @@index([publisherId])
+  @@index([isFeatured, createdAt])
 }
 
 model Author {
@@ -195,4 +200,18 @@ model ReadingList {
   @@unique([userId, bookId])
   @@index([bookId])
   @@index([userId, status])
+}
+
+model AdminAuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  action    String
+  entity    String
+  entityId  String
+  details   String?  @db.Text
+  createdAt DateTime @default(now())
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([actorId, createdAt])
+  @@index([entity, entityId, createdAt])
 }

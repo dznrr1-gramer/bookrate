@@ -15,3 +15,12 @@
 - Sorting berdasarkan like menggunakan jumlah yang konsisten.
 
 **Verifikasi:** Uji like/unlike berulang, concurrent duplicate, Guest, dan dua user berbeda.
+
+## Status implementasi
+
+- API `PUT`/`DELETE /reviews/:id/likes` memerlukan sesi aktif; like menggunakan `createMany(skipDuplicates)` agar request berulang/bersamaan tidak menggandakan relasi, sedangkan unlike menghapus hanya pasangan user-review aktif.
+- Endpoint status like menerima kumpulan ID review terbatas dan mengembalikan hanya like milik user aktif. Halaman detail menampilkan status aktif dan jumlah like; Guest tidak dapat mengubah state.
+- Sorting review berdasarkan jumlah like tetap memakai agregat relasi like di database.
+- Verifikasi mencakup duplicate create serentak, dua user berbeda, unlike berulang, status per user, review tidak ditemukan, Guest ditolak, serta test client/API.
+
+**Status: Selesai.**
